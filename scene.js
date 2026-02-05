@@ -1,40 +1,84 @@
-// Updated scene.js logic to make arrows move
-const arrows = []; // Store our arrow instances here
+// scene.js
+const canvas = document.getElementById("renderCanvas");
+const engine = new BABYLON.Engine(canvas, true);
+const myWorker = new Worker("physics-worker.js");
 
-// ... (Inside your createScene function after creating instances)
-for (let i = 0; i < 500; i++) {
-    const instance = masterArrow.createInstance("arrow_" + i);
-    // Give them a random starting position
-    instance.position = new BABYLON.Vector3(Math.random()*4-2, Math.random()*4-2, Math.random()*4-2);
-    arrows.push(instance);
-}
+const createScene = function() {
+    const scene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 1);
 
-// THE PHYSICS LOOP (Full Efficiency)
-scene.registerBeforeRender(() => {
-    const currentI = parseFloat(document.getElementById("currentSlider").value);
-    
-    arrows.forEach(arrow => {
-        // 1. Ask worker for the magnetic field at this arrow's position
-        myWorker.postMessage({
-            type: 'wire', 
-            position: { x: arrow.position.x, y: arrow.position.y, z: arrow.position.z },
-            params: { current: currentI }
+    const camera = new BABYLON.ArcRotateCamera("camera", -Math.PI / 2, Math.PI / 2.5, 10, BABYLON.Vector3.Zero(), scene);
+    camera.attachControl(canvas, true);
+    new BABYLON.HemisphericLight("light", new BABYLON.Vector3(0, 1, 0), scene);
+
+    // 1. ADD THE VISUAL WIRE
+    const wire = BABYLON.MeshBuilder.CreateCylinder("wire", {height: 10, diameter: 0.05}, scene);
+    const wireMat = new BABYLON.StandardMaterial("wireMat", scene);
+    wireMat.emissiveColor = new BABYLON.Color3(0.8, 0.4, 0); // Glowing copper color
+    wire.material = wireMat;
+
+    // 2. CREATE ARROWS (Using Polyhedron for a "Pointer" look)
+    const arrowBase = BABYLON.MeshBuilder.CreatePolyhedron("arrowBase", {type: 1, size: 0.05}, scene);
+    arrowBase.isVisible = false;
+    const arrows = [];
+
+    for (let i = 0; i < 400; i++) {
+        const instance = arrowBase.createInstance("arr" + i);
+        // Random start positions around the wire
+        instance.position = new BABYLON.Vector3(Math.random()*6-3, Math.random()*6-3, Math.random()*6-3);
+        arrows.push(instance);
+    }
+
+    // 3. THE MOVEMENT ENGINE
+    scene.onBeforeRenderObservable.add(() => {
+        const I = parseFloat(document.getElementById("currentSlider").value);
+        
+        arrows.forEach(arrow => {
+            myWorker.postMessage({
+                type: 'wire',
+                position: {x: arrow.position.x, y: arrow.position.y, z: arrow.position.z},
+                params: { current: I }
+            });
+
+            myWorker.onmessage = (e) => {
+                const { bX, bY, bZ, totalB } = e.data;
+                
+                // Move arrows: Speed depends on B-field strength
+                const speed = 0.05;
+                arrow.position.x += bX * speed;
+                arrow.position.z += bZ * speed;
+
+                // Rotate arrow to point towards the direction of the field
+                const direction = new BABYLON.Vector3(bX, bY, bZ);
+                arrow.lookAt(arrow.position.add(direction));
+
+                // Recolor based on Strength (Red = Strong, Blue = Weak)
+                arrow.instancedBuffers = arrow.instancedBuffers || {};
+                // Note: For basic instances, use instance.color if registered
+                
+                // Loop: If arrow goes too far, reset it
+                if (arrow.position.x**2 + arrow.position.z**2 > 16) {
+                    arrow.position.x = (Math.random() - 0.5) * 2;
+                    arrow.position.z = (Math.random() - 0.5) * 2;
+                }
+            };
         });
-
-        myWorker.onmessage = (e) => {
-            const { bField, magnitude } = e.data;
-            
-            // 2. Move the arrow based on field strength (B)
-            arrow.position.x += bField.x * 0.1;
-            arrow.position.z += bField.z * 0.1;
-
-            // 3. Rotate arrow to point in the direction of the field
-            arrow.lookAt(arrow.position.add(new BABYLON.Vector3(bField.x, bField.y, bField.z)));
-
-            // 4. Reset arrow if it goes too far (The "Loop")
-            if (arrow.position.length() > 5) {
-                arrow.position = new BABYLON.Vector3(Math.random()*2-1, Math.random()*2-1, Math.random()*2-1);
-            }
-        };
     });
-});
+
+    // 4. WATERMARK
+    const adt = BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI");
+    const text = new BABYLON.GUI.TextBlock();
+    text.text = "Physics and Maths by Nikhil Sir";
+    text.color = "white";
+    text.alpha = 0.4;
+    text.textHorizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT;
+    text.textVerticalAlignment = BABYLON.GUI.Control.VERTICAL_ALIGNMENT_BOTTOM;
+    text.paddingRight = "20px";
+    text.paddingBottom = "20px";
+    adt.addControl(text);
+
+    return scene;
+};
+
+const scene = createScene();
+engine.runRenderLoop(() => scene.render());
