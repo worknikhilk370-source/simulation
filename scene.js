@@ -1,42 +1,40 @@
-// scene.js
-const canvas = document.getElementById("renderCanvas");
-const engine = new BABYLON.Engine(canvas, true);
+// Updated scene.js logic to make arrows move
+const arrows = []; // Store our arrow instances here
 
-const createScene = function () {
-    const scene = new BABYLON.Scene(engine);
-    scene.clearColor = new BABYLON.Color4(0, 0, 0, 1); // Dark Space
+// ... (Inside your createScene function after creating instances)
+for (let i = 0; i < 500; i++) {
+    const instance = masterArrow.createInstance("arrow_" + i);
+    // Give them a random starting position
+    instance.position = new BABYLON.Vector3(Math.random()*4-2, Math.random()*4-2, Math.random()*4-2);
+    arrows.push(instance);
+}
 
-    // Camera & Lights
-    const camera = new BABYLON.ArcRotateCamera("cam", -Math.PI / 2, Math.PI / 2.5, 10, BABYLON.Vector3.Zero(), scene);
-    camera.attachControl(canvas, true);
-    const light = new BABYLON.HemisphericLight("light", new BABYLON.Vector3(0, 1, 0), scene);
+// THE PHYSICS LOOP (Full Efficiency)
+scene.registerBeforeRender(() => {
+    const currentI = parseFloat(document.getElementById("currentSlider").value);
+    
+    arrows.forEach(arrow => {
+        // 1. Ask worker for the magnetic field at this arrow's position
+        myWorker.postMessage({
+            type: 'wire', 
+            position: { x: arrow.position.x, y: arrow.position.y, z: arrow.position.z },
+            params: { current: currentI }
+        });
 
-    // --- WATERMARK IMPLEMENTATION ---
-    const adt = BABYLON.GUI.AdvancedDynamicTexture.CreateFullscreenUI("UI");
-    const watermark = new BABYLON.GUI.TextBlock();
-    watermark.text = "Physics and Maths by Nikhil Sir";
-    watermark.color = "white";
-    watermark.fontSize = 24;
-    watermark.alpha = 0.3; // Semi-transparent
-    watermark.textHorizontalAlignment = BABYLON.GUI.Control.HORIZONTAL_ALIGNMENT_RIGHT;
-    watermark.textVerticalAlignment = BABYLON.GUI.Control.VERTICAL_ALIGNMENT_BOTTOM;
-    watermark.paddingRight = "20px";
-    watermark.paddingBottom = "20px";
-    adt.addControl(watermark);
+        myWorker.onmessage = (e) => {
+            const { bField, magnitude } = e.data;
+            
+            // 2. Move the arrow based on field strength (B)
+            arrow.position.x += bField.x * 0.1;
+            arrow.position.z += bField.z * 0.1;
 
-    // --- INSTANCED ARROWS ---
-    // Create one "Master" arrow
-    const masterArrow = BABYLON.MeshBuilder.CreatePolyhedron("mArrow", {type: 1, size: 0.1}, scene);
-    masterArrow.isVisible = false; 
+            // 3. Rotate arrow to point in the direction of the field
+            arrow.lookAt(arrow.position.add(new BABYLON.Vector3(bField.x, bField.y, bField.z)));
 
-    // Create instances for efficiency
-    for (let i = 0; i < 500; i++) {
-        const instance = masterArrow.createInstance("arrow_" + i);
-        instance.position = new BABYLON.Vector3(Math.random()*5-2.5, Math.random()*5-2.5, Math.random()*5-2.5);
-    }
-
-    return scene;
-};
-
-const scene = createScene();
-engine.runRenderLoop(() => scene.render());
+            // 4. Reset arrow if it goes too far (The "Loop")
+            if (arrow.position.length() > 5) {
+                arrow.position = new BABYLON.Vector3(Math.random()*2-1, Math.random()*2-1, Math.random()*2-1);
+            }
+        };
+    });
+});
