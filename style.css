@@ -1,0 +1,65 @@
+/* 1. Reset defaults to ensure full-screen "Full Efficiency" */
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden; /* Prevents scrollbars from appearing */
+    background-color: #000000; /* Deep black for the Space aesthetic */
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* 2. The 3D Canvas - must be 100% of the viewport */
+#renderCanvas {
+    width: 100%;
+    height: 100%;
+    touch-action: none; /* Essential for mobile/touch rotation in Babylon.js */
+    display: block;
+}
+
+/* 3. The UI Control Panel (HUD) */
+#ui-panel {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    width: 280px;
+    padding: 20px;
+    background: rgba(255, 255, 255, 0.1); /* Semi-transparent glass effect */
+    backdrop-filter: blur(10px); /* Modern blur effect */
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 12px;
+    color: white;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+    pointer-events: auto; /* Ensures you can click the sliders */
+}
+
+/* 4. Styling the Sliders */
+.slider-group {
+    margin-bottom: 15px;
+}
+
+.slider-group label {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 5px;
+    color: #00cdff; /* Cyan accent for "Physics" feel */
+    font-weight: bold;
+}
+
+input[type="range"] {
+    width: 100%;
+    cursor: pointer;
+    accent-color: #00cdff; /* Colors the slider knob */
+}
+
+/* 5. Watermark Fallback (Optional) */
+/* If the 3D watermark in Babylon.js fails, this CSS ensures it's always there */
+.css-watermark {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    color: rgba(255, 255, 255, 0.3);
+    font-size: 18px;
+    pointer-events: none; /* User can click "through" it */
+    user-select: none;
+}
