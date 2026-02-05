@@ -1,28 +1,18 @@
-// physics-worker.js
 self.onmessage = function(e) {
     const { type, position, params } = e.data;
-    let bField = { x: 0, y: 0, z: 0 };
+    let bX = 0, bY = 0, bZ = 0;
 
     if (type === 'wire') {
-        // B = (mu0 * I) / (2 * pi * r)
-        const rho = Math.sqrt(position.x ** 2 + position.z ** 2);
-        const factor = (0.02 * params.current) / (rho ** 2);
-        bField.x = -position.z * factor;
-        bField.z = position.x * factor;
-    } 
-    else if (type === 'solenoid') {
-        // Simplified Solenoid Summation
-        for (let i = 0; i < params.turns; i++) {
-            const zOffset = (i / params.turns - 0.5) * params.length;
-            const r = Math.sqrt(position.x ** 2 + position.z ** 2 + (position.y - zOffset) ** 2);
-            const factor = (0.01 * params.current) / (r ** 3);
-            bField.x += -position.z * factor;
-            bField.z += position.x * factor;
-        }
+        // Correct Biot-Savart direction: B is perpendicular to radius and current
+        const radiusSq = position.x * position.x + position.z * position.z;
+        const dist = Math.sqrt(radiusSq) + 0.01; // Avoid division by zero
+        const magnitude = (0.02 * params.current) / dist;
+        
+        // Direction is (-z, x) for a wire along Y-axis
+        bX = (-position.z / dist) * magnitude;
+        bZ = (position.x / dist) * magnitude;
     }
-    
-    // Calculate Strength (Magnitude) for speed and alpha
-    const magnitude = Math.sqrt(bField.x**2 + bField.y**2 + bField.z**2);
-    
-    self.postMessage({ bField, magnitude });
+
+    const totalB = Math.sqrt(bX*bX + bY*bY + bZ*bZ);
+    self.postMessage({ bX, bY, bZ, totalB });
 };
